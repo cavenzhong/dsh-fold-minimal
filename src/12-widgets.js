@@ -7,7 +7,7 @@
 
     /**
      * 工具栏图标按钮：28×28、hover 底色、焦点环、aria-label、hover/聚焦显示 tooltip。
-     * @param props - label / shortcut / active / onClick / testId / panelId /
+     * @param props - label / shortcut / active / onClick / testId / panelId / sidebarOpener /
      *   hideTip / hasPopup / expanded / onPointerDown / children。
      */
     function RailButton(props) {
@@ -23,6 +23,7 @@
           'aria-keyshortcuts': shortcut && shortcut.aria ? shortcut.aria : undefined,
           'aria-haspopup': props.hasPopup,
           'aria-expanded': props.expanded === undefined ? undefined : props.expanded,
+          'data-sidebar-opener': props.sidebarOpener ? '' : undefined,
           'data-fold-minimal': props.testId,
           'data-panel-id': props.panelId,
           onPointerDown: props.onPointerDown,
@@ -49,10 +50,25 @@
       selectPanel(panel.id);
     }
 
+    /** 从当前 slot props 挑出 DSH 全局标准钩子；旧版/自定义宿主缺少的钩子不补。 */
+    function panelIconStandardProps(props) {
+      var keys = [
+        'usePanelInfo', 'useTheme', 'useMediaQuery', 'useMobile', 'useDocumentPortal', 'useDocumentViewport',
+        'useContextMenu', 'useRemoteAccess', 'useResource', 'useWorkspaces', 'useWorkspaceAccess', 'useSessions',
+        'useSessionRetainInfo', 'useSessionAccess', 'useSessionStatus',
+      ];
+      var standard = {};
+      for (var index = 0; index < keys.length; index += 1) {
+        var key = keys[index];
+        if (typeof props[key] === 'function') standard[key] = props[key];
+      }
+      return standard;
+    }
+
     /**
-     * 直接渲染该插件自己注册的图标组件（`{ size, active }`）；坏图标退化为兜底图标。
-     * 工具栏图标与「更多」菜单共用，保证两个入口看起来是同一个图标。
-     * @param props - panel / active。
+     * 自绘入口不经过图标自己的 slot 渲染器，补传宿主的全局标准钩子，
+     * 但不冒用本插件的 t、私有注入和 slot/factory 绑定；坏图标仍就地回退。
+     * @param props - panel / active / iconStandard。
      */
     function PanelGlyph(props) {
       var Icon = props.panel.Icon;
@@ -62,13 +78,13 @@
       return h(
         IconBoundary,
         { icon: Icon, fallback: h(FallbackPanelIcon, { size: ICON_SIZE }) },
-        h(Icon, { size: ICON_SIZE, active: props.active }),
+        h(Icon, Object.assign({}, props.iconStandard, { size: ICON_SIZE, active: props.active })),
       );
     }
 
     /**
      * 一个左侧面板图标：点击切到对应主面板，选中态与展开态一致。
-     * @param props - panel / selectPanel / trackEntryClick / usePanelInfo / onPointerDown。
+     * @param props - panel / selectPanel / trackEntryClick / usePanelInfo / iconStandard / onPointerDown。
      */
     function PanelButton(props) {
       var panel = props.panel;
@@ -88,14 +104,14 @@
             openPanel(panel, props.selectPanel, props.trackEntryClick);
           },
         },
-        h(PanelGlyph, { panel: panel, active: active }),
+        h(PanelGlyph, { panel: panel, active: active, iconStandard: props.iconStandard }),
       );
     }
 
     /**
      * 「更多」菜单里的一行：图标 + 名称，选中态与工具栏图标一致。
      * 每行自己订阅选中态，菜单开关不连累整条工具栏重渲染。
-     * @param props - panel / onSelect / usePanelInfo。
+     * @param props - panel / onSelect / usePanelInfo / iconStandard。
      */
     function PanelMenuItem(props) {
       var panel = props.panel;
@@ -115,7 +131,7 @@
             props.onSelect(panel);
           },
         },
-        h(PanelGlyph, { panel: panel, active: active }),
+        h(PanelGlyph, { panel: panel, active: active, iconStandard: props.iconStandard }),
         h('span', { className: 'DFM_menuLabel' }, panel.label),
       );
     }
@@ -304,6 +320,7 @@
           panel: panel,
           railItem: true,
           usePanelInfo: props.usePanelInfo,
+          iconStandard: props.iconStandard,
           onSelect: function (selected) {
             close();
             props.onSelect(selected);

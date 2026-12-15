@@ -1,46 +1,18 @@
 /**
  * dsh-fold-minimal — browser half.
  *
- * GENERATED FILE — edit src/*.js and run `npm run build`.
+ * GENERATED FILE — edit src/*.js and run `pnpm build`.
  * The shipped artifact is still one zero-dependency client.js.
  */
 window.__ModuleLoader__.load({
   id: 'dsh-fold-minimal',
   factory: function (require) {
     /* ── src/00-runtime.js — React/ReactDOM and factory runtime ── */
-/**
- * dsh-fold-minimal —— 浏览器半。
- *
- * 侧栏折叠（macOS 桌面）后，窗口左上角原本只剩「展开 / 新建会话」两个按钮。
- * 本插件把左侧主菜单的全局面板图标映射进这个 chrome 座位，顺序与左侧菜单一致：
- *
- *   [展开] │ [全局面板图标…] │ [新建会话]
- *
- *  - ui-sidebar 在该座位注册了官方按钮；本插件以 priority -1 覆盖同一单槽，
- *    同时自己渲染展开/新建会话，保证两个基础入口不丢，停用即恢复官方按钮。
- *  - 面板图标直接复用 `sidebar.panellist` 各插件注册的图标组件
- *    （`{ size, active }`），顺序沿用其 order。
- *  - 面板区固定 4 格：多于 4 个时第 4 格变成「更多」，其余面板收进悬停菜单。
- *  - 侧栏拖到最小宽度后继续往左拖，松手即收起；判定不写死最小宽度。
- *  - 只 require 平台基座里的 react；不 import 任何 DSH Client 包。
- *  - 折叠态按工具栏实测宽度改写 `--dsh-frame-leading-clearance`，让会话标题
- *    让位；展开/卸载时移除。
- *  - v0.4 起，侧栏展开时在收起按钮左侧注入「返回会话」按钮。
- *  - v0.4 新增可选部件「面板挪位与折叠」（插件详情页的组件开关开启）：
- *    对 `sidebar.panellist` 的每个面板以同 id、更低 priority 做「影子注册」改写
- *    order，宿主的 entriesOfSlot 同 id 取最低 priority，于是展开侧栏、折叠工具栏
- *    与「更多」菜单天然共享同一顺序；影子组件外面包一层带 `data-dfm-id` 的
- *    `display:contents` 包装，用来挂拖拽、隐藏宿主行，以及给事件委托提供锚点。
- *    展开侧栏「更多」行右侧的 `›` 展开下方缩进二级区，把面板行拖进去即收起。
- *
- * @module dsh-fold-minimal/client
- */
     var React = require('react');
     var h = React.createElement;
     /**
-     * react-dom 是平台基座模块（与 react 同一张冻结模块表），只用于把二级区
-     * portal 进宿主侧栏里我们创建的容器。取不到时退化为不渲染二级区内容，
-     * 排序/拖拽/设置开关仍可用。
+     * react-dom 来自宿主基座，只用 createPortal：新版折叠「更多」挂到 body，
+     * 旧版二级区挂到侧栏容器。取不到时「更多」留在原位、二级区不挂载。
      */
     var ReactDOM = null;
     try {
@@ -1982,7 +1954,7 @@ window.__ModuleLoader__.load({
 
     /**
      * 工具栏图标按钮：28×28、hover 底色、焦点环、aria-label、hover/聚焦显示 tooltip。
-     * @param props - label / shortcut / active / onClick / testId / panelId /
+     * @param props - label / shortcut / active / onClick / testId / panelId / sidebarOpener /
      *   hideTip / hasPopup / expanded / onPointerDown / children。
      */
     function RailButton(props) {
@@ -1998,6 +1970,7 @@ window.__ModuleLoader__.load({
           'aria-keyshortcuts': shortcut && shortcut.aria ? shortcut.aria : undefined,
           'aria-haspopup': props.hasPopup,
           'aria-expanded': props.expanded === undefined ? undefined : props.expanded,
+          'data-sidebar-opener': props.sidebarOpener ? '' : undefined,
           'data-fold-minimal': props.testId,
           'data-panel-id': props.panelId,
           onPointerDown: props.onPointerDown,
@@ -2024,10 +1997,25 @@ window.__ModuleLoader__.load({
       selectPanel(panel.id);
     }
 
+    /** 从当前 slot props 挑出 DSH 全局标准钩子；旧版/自定义宿主缺少的钩子不补。 */
+    function panelIconStandardProps(props) {
+      var keys = [
+        'usePanelInfo', 'useTheme', 'useMediaQuery', 'useMobile', 'useDocumentPortal', 'useDocumentViewport',
+        'useContextMenu', 'useRemoteAccess', 'useResource', 'useWorkspaces', 'useWorkspaceAccess', 'useSessions',
+        'useSessionRetainInfo', 'useSessionAccess', 'useSessionStatus',
+      ];
+      var standard = {};
+      for (var index = 0; index < keys.length; index += 1) {
+        var key = keys[index];
+        if (typeof props[key] === 'function') standard[key] = props[key];
+      }
+      return standard;
+    }
+
     /**
-     * 直接渲染该插件自己注册的图标组件（`{ size, active }`）；坏图标退化为兜底图标。
-     * 工具栏图标与「更多」菜单共用，保证两个入口看起来是同一个图标。
-     * @param props - panel / active。
+     * 自绘入口不经过图标自己的 slot 渲染器，补传宿主的全局标准钩子，
+     * 但不冒用本插件的 t、私有注入和 slot/factory 绑定；坏图标仍就地回退。
+     * @param props - panel / active / iconStandard。
      */
     function PanelGlyph(props) {
       var Icon = props.panel.Icon;
@@ -2037,13 +2025,13 @@ window.__ModuleLoader__.load({
       return h(
         IconBoundary,
         { icon: Icon, fallback: h(FallbackPanelIcon, { size: ICON_SIZE }) },
-        h(Icon, { size: ICON_SIZE, active: props.active }),
+        h(Icon, Object.assign({}, props.iconStandard, { size: ICON_SIZE, active: props.active })),
       );
     }
 
     /**
      * 一个左侧面板图标：点击切到对应主面板，选中态与展开态一致。
-     * @param props - panel / selectPanel / trackEntryClick / usePanelInfo / onPointerDown。
+     * @param props - panel / selectPanel / trackEntryClick / usePanelInfo / iconStandard / onPointerDown。
      */
     function PanelButton(props) {
       var panel = props.panel;
@@ -2063,14 +2051,14 @@ window.__ModuleLoader__.load({
             openPanel(panel, props.selectPanel, props.trackEntryClick);
           },
         },
-        h(PanelGlyph, { panel: panel, active: active }),
+        h(PanelGlyph, { panel: panel, active: active, iconStandard: props.iconStandard }),
       );
     }
 
     /**
      * 「更多」菜单里的一行：图标 + 名称，选中态与工具栏图标一致。
      * 每行自己订阅选中态，菜单开关不连累整条工具栏重渲染。
-     * @param props - panel / onSelect / usePanelInfo。
+     * @param props - panel / onSelect / usePanelInfo / iconStandard。
      */
     function PanelMenuItem(props) {
       var panel = props.panel;
@@ -2090,7 +2078,7 @@ window.__ModuleLoader__.load({
             props.onSelect(panel);
           },
         },
-        h(PanelGlyph, { panel: panel, active: active }),
+        h(PanelGlyph, { panel: panel, active: active, iconStandard: props.iconStandard }),
         h('span', { className: 'DFM_menuLabel' }, panel.label),
       );
     }
@@ -2279,6 +2267,7 @@ window.__ModuleLoader__.load({
           panel: panel,
           railItem: true,
           usePanelInfo: props.usePanelInfo,
+          iconStandard: props.iconStandard,
           onSelect: function (selected) {
             close();
             props.onSelect(selected);
@@ -2443,12 +2432,14 @@ window.__ModuleLoader__.load({
       var hidden = splitPanels(panelsInOrder(panels, layout.order), layout.hidden).hidden;
       var rows = [];
       if (layout.enabled && !layout.trayOpen && !layout.dragActive) {
+        var iconStandard = panelIconStandardProps(props);
         rows = hidden.map(function (panel) {
           return h(PanelMenuItem, {
             key: panel.id,
             panel: panel,
             trayItem: true,
             usePanelInfo: props.usePanelInfo,
+            iconStandard: iconStandard,
             onSelect: function (selected) {
               if (props.onDismiss) props.onDismiss();
               openPanel(selected, props.selectPanel, props.trackEntryClick);
@@ -2901,7 +2892,7 @@ window.__ModuleLoader__.load({
               props.onOpen(panel);
             },
           },
-          h(PanelGlyph, { panel: panel, active: active }),
+          h(PanelGlyph, { panel: panel, active: active, iconStandard: props.iconStandard }),
           h('span', { className: 'DFM_trayLabel' }, panel.label),
         );
       });
@@ -3146,6 +3137,7 @@ window.__ModuleLoader__.load({
               panels: hiddenPanels,
               activePanelId: activePanelId,
               t: t,
+              iconStandard: panelIconStandardProps(props),
               onOpen: function (panel) {
                 openPanel(panel, actionsRef.current.selectPanel, actionsRef.current.trackEntryClick);
               },
@@ -4165,6 +4157,7 @@ window.__ModuleLoader__.load({
       var morePanels = officialPins ? split.pinned.slice(split.visible.length) : split.overflow;
       var unpinnedPanels = officialPins ? split.unpinned : [];
       var hiddenPanels = officialPins ? [] : split.hidden;
+      var iconStandard = panelIconStandardProps(props);
       var panelButton = function (panel) {
         return h(PanelButton, {
           key: 'panel:' + panel.id,
@@ -4173,6 +4166,7 @@ window.__ModuleLoader__.load({
           selectPanel: props.selectPanel,
           trackEntryClick: props.trackEntryClick,
           usePanelInfo: usePanelInfo,
+          iconStandard: iconStandard,
         });
       };
 
@@ -4184,6 +4178,8 @@ window.__ModuleLoader__.load({
             label: t('toggle.open'),
             shortcut: toggleShortcut,
             testId: 'toggle',
+            // SidebarRoot 折起 drawer 时用此标记把键盘焦点还给展开按钮。
+            sidebarOpener: true,
             onClick: props.toggleSidebar,
           },
           h(PanelLeftIcon, { size: ICON_SIZE }),
@@ -4230,6 +4226,7 @@ window.__ModuleLoader__.load({
               dragActive: flattenRail,
               t: t,
               usePanelInfo: usePanelInfo,
+              iconStandard: iconStandard,
               onSelect: function (panel) {
                 openPanel(panel, props.selectPanel, props.trackEntryClick);
               },

@@ -1,19 +1,8 @@
 #!/usr/bin/env node
-/**
- * Build the single browser bundle from src/.
- *
- * The bundle is still one IIFE-free `window.__ModuleLoader__.load({...})`
- * registration: DSH loads exactly one client.js and the runtime has no build
- * step or third-party dependency. `src/` is only the authoring layout.
- *
- * Usage:
- *   node scripts/build-client.mjs          # write client.js
- *   node scripts/build-client.mjs --check  # verify client.js is current
- */
-
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { Script } from 'node:vm';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const sourceDir = path.join(root, 'src');
@@ -37,20 +26,20 @@ try {
 if (!manifest || !Array.isArray(manifest.modules) || manifest.modules.length === 0) {
   fail('src/manifest.json must contain a non-empty "modules" array');
 }
-if (manifest.modules[manifest.modules.length - 1].file !== '99-exports.js') {
+if (manifest.modules.at(-1)?.file !== '99-exports.js') {
   fail('99-exports.js must be the last manifest module');
 }
 
 const seen = new Set();
 const fragments = [];
 for (const entry of manifest.modules) {
-  if (!entry || typeof entry.file !== 'string' || entry.file.length === 0) {
-    fail('every manifest module needs a file');
+  if (!entry || typeof entry.file !== 'string' || !/^[a-z0-9][a-z0-9-]*\.js$/.test(entry.file)) {
+    fail('every manifest module must name a JavaScript file directly in src/');
   }
   if (seen.has(entry.file)) fail(`duplicate module: ${entry.file}`);
   seen.add(entry.file);
   const file = path.join(sourceDir, entry.file);
-  if (!fs.existsSync(file)) fail(`missing module: src/${entry.file}`);
+  if (!fs.existsSync(file) || !fs.lstatSync(file).isFile()) fail(`missing regular module: src/${entry.file}`);
   const source = fs.readFileSync(file, 'utf8');
   if (/^\s*(?:import|export)\s/m.test(source)) {
     fail(`src/${entry.file} contains import/export; modules are concatenated into one factory`);
@@ -63,10 +52,14 @@ for (const entry of manifest.modules) {
   fragments.push(`    /* ── src/${entry.file}${description} ── */\n${body}`);
 }
 
+for (const name of fs.readdirSync(sourceDir).sort()) {
+  if (name.endsWith('.js') && !seen.has(name)) fail(`unlisted module: src/${name}`);
+}
+
 const output = `/**
  * dsh-fold-minimal — browser half.
  *
- * GENERATED FILE — edit src/*.js and run \`npm run build\`.
+ * GENERATED FILE — edit src/*.js and run \`pnpm build\`.
  * The shipped artifact is still one zero-dependency client.js.
  */
 window.__ModuleLoader__.load({
@@ -77,10 +70,16 @@ ${fragments.join('\n\n')}
 });
 `;
 
+try {
+  new Script(output, { filename: 'client.js' });
+} catch (error) {
+  fail(error.stack);
+}
+
 if (checkOnly) {
   const current = fs.existsSync(target) ? fs.readFileSync(target, 'utf8') : '';
   if (current !== output) {
-    fail('client.js is stale; run `npm run build` and commit the generated file');
+    fail('client.js is stale; run `pnpm build` and commit the generated file');
   }
   console.log(`build-client: client.js is current (${manifest.modules.length} modules)`);
   process.exit(0);

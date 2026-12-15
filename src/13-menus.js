@@ -28,12 +28,14 @@
       var hidden = splitPanels(panelsInOrder(panels, layout.order), layout.hidden).hidden;
       var rows = [];
       if (layout.enabled && !layout.trayOpen && !layout.dragActive) {
+        var iconStandard = panelIconStandardProps(props);
         rows = hidden.map(function (panel) {
           return h(PanelMenuItem, {
             key: panel.id,
             panel: panel,
             trayItem: true,
             usePanelInfo: props.usePanelInfo,
+            iconStandard: iconStandard,
             onSelect: function (selected) {
               if (props.onDismiss) props.onDismiss();
               openPanel(selected, props.selectPanel, props.trackEntryClick);

@@ -70,6 +70,7 @@
       var morePanels = officialPins ? split.pinned.slice(split.visible.length) : split.overflow;
       var unpinnedPanels = officialPins ? split.unpinned : [];
       var hiddenPanels = officialPins ? [] : split.hidden;
+      var iconStandard = panelIconStandardProps(props);
       var panelButton = function (panel) {
         return h(PanelButton, {
           key: 'panel:' + panel.id,
@@ -78,6 +79,7 @@
           selectPanel: props.selectPanel,
           trackEntryClick: props.trackEntryClick,
           usePanelInfo: usePanelInfo,
+          iconStandard: iconStandard,
         });
       };
 
@@ -89,6 +91,8 @@
             label: t('toggle.open'),
             shortcut: toggleShortcut,
             testId: 'toggle',
+            // SidebarRoot 折起 drawer 时用此标记把键盘焦点还给展开按钮。
+            sidebarOpener: true,
             onClick: props.toggleSidebar,
           },
           h(PanelLeftIcon, { size: ICON_SIZE }),
@@ -135,6 +139,7 @@
               dragActive: flattenRail,
               t: t,
               usePanelInfo: usePanelInfo,
+              iconStandard: iconStandard,
               onSelect: function (panel) {
                 openPanel(panel, props.selectPanel, props.trackEntryClick);
               },

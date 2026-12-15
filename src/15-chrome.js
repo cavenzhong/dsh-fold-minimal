@@ -30,7 +30,7 @@
               props.onOpen(panel);
             },
           },
-          h(PanelGlyph, { panel: panel, active: active }),
+          h(PanelGlyph, { panel: panel, active: active, iconStandard: props.iconStandard }),
           h('span', { className: 'DFM_trayLabel' }, panel.label),
         );
       });
@@ -275,6 +275,7 @@
               panels: hiddenPanels,
               activePanelId: activePanelId,
               t: t,
+              iconStandard: panelIconStandardProps(props),
               onOpen: function (panel) {
                 openPanel(panel, actionsRef.current.selectPanel, actionsRef.current.trackEntryClick);
               },

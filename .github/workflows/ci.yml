@@ -1,4 +1,4 @@
-name: test
+name: package
 
 on:
   push:
@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 jobs:
-  test:
+  package:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     strategy:
@@ -19,8 +19,18 @@ jobs:
         node-version: [22, 24]
     steps:
       - uses: actions/checkout@v4
+      - name: Check repository whitelist
+        run: |
+          excluded=$(git ls-files --cached --ignored --exclude-from=.gitignore)
+          if [ -n "$excluded" ]; then
+            printf 'Tracked files outside the public whitelist:\n%s\n' "$excluded"
+            exit 1
+          fi
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.33.0
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node-version }}
-      - name: Check generated client and run tests
-        run: npm test
+      - run: pnpm check
+      - run: pnpm check:package

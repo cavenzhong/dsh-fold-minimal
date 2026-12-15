@@ -1,14 +1,31 @@
-node_modules/
-.pnpm-store/
-
-# Local editor / agent state
-.agents/
-.codex/
-.DS_Store
-*.log
-
-# Local secrets and release bundles
-.env
-.env.*
-!.env.example
-*.tgz
+# Public source whitelist. Other workspace files stay local.
+*
+!/.gitignore
+!/.github/
+!/.github/workflows/
+!/.github/workflows/ci.yml
+!/LICENSE
+!/README.md
+!/package.json
+!/index.js
+!/client.js
+!/cordis.patch.yml
+!/icon.svg
+!/locale/
+!/locale/en.json
+!/locale/zh.json
+!/assets/
+!/assets/banner.png
+!/assets/drag-collapse.png
+!/assets/lightweight.png
+!/assets/mapping.png
+!/assets/overflow.png
+!/assets/panel-fold.png
+!/assets/panel-sort.png
+!/assets/states.png
+!/src/
+!/src/manifest.json
+!/src/*.js
+!/scripts/
+!/scripts/build-client.mjs
+!/scripts/prepare-package.mjs
